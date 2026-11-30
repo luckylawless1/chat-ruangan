@@ -1,0 +1,879 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Chat Ruangan</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+    <script src="https://unpkg.com/mqtt@5/dist/mqtt.min.js"></script>
+    <style>
+      :root {
+        --bg: #f6edd8;
+        --bg-soft: #fbf5e6;
+        --panel: #fffaf0;
+        --panel-2: #fdf3dd;
+        --ink: #3a2f21;
+        --ink-soft: #857355;
+        --ink-faint: #ab9a78;
+        --line: #e6d7b8;
+        --accent: #cf6a2e;
+        --accent-dark: #b5561f;
+        --accent-ink: #fff8ee;
+        --own-bg: #f4cd8d;
+        --own-line: #e3b96e;
+        --other-bg: #fffdf6;
+        --ok: #4c9a52;
+        --warn: #c98a1b;
+        --err: #c0452f;
+        --shadow: 0 2px 10px rgba(94, 70, 32, 0.10), 0 1px 3px rgba(94, 70, 32, 0.08);
+        --radius: 18px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #221a11;
+          --bg-soft: #2a2115;
+          --panel: #2e2517;
+          --panel-2: #362b19;
+          --ink: #f3e8d2;
+          --ink-soft: #c2ad87;
+          --ink-faint: #96835f;
+          --line: #4a3a20;
+          --accent: #e07f3e;
+          --accent-dark: #cf6a2e;
+          --accent-ink: #fff6e8;
+          --own-bg: #7c5220;
+          --own-line: #96682c;
+          --other-bg: #332918;
+          --ok: #7cc483;
+          --warn: #e0aa4a;
+          --err: #e88a76;
+          --shadow: 0 2px 10px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.3);
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        font-family: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        -webkit-font-smoothing: antialiased;
+      }
+      button, input, textarea { font: inherit; color: inherit; }
+      button { cursor: pointer; }
+      button, [role="button"], input, textarea { min-height: 2.25rem; }
+
+      .wrap {
+        max-width: 780px;
+        margin: 0 auto;
+        height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        background: var(--bg-soft);
+        border-left: 1px solid var(--line);
+        border-right: 1px solid var(--line);
+      }
+      @media (max-width: 820px) {
+        .wrap { border-left: none; border-right: none; }
+      }
+
+      /* ---------- Gate ---------- */
+      #gate {
+        flex: 1;
+        overflow-y: auto;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px 18px 40px;
+      }
+      .gate-card {
+        width: 100%;
+        max-width: 430px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 24px;
+        box-shadow: var(--shadow);
+        padding: 28px 24px 24px;
+      }
+      .gate-card h1 {
+        margin: 0 0 6px;
+        font-size: 1.65rem;
+        font-weight: 900;
+        letter-spacing: -0.01em;
+      }
+      .gate-card .lede {
+        margin: 0 0 20px;
+        color: var(--ink-soft);
+        font-size: 0.98rem;
+        line-height: 1.5;
+      }
+      .field { margin-bottom: 16px; }
+      .field label {
+        display: block;
+        font-weight: 800;
+        font-size: 0.9rem;
+        margin-bottom: 6px;
+      }
+      .field .hint {
+        font-size: 0.82rem;
+        color: var(--ink-faint);
+        margin-top: 5px;
+        line-height: 1.45;
+      }
+      .field input {
+        width: 100%;
+        padding: 11px 14px;
+        border: 1.5px solid var(--line);
+        border-radius: 12px;
+        background: var(--bg-soft);
+        font-size: 1rem;
+        outline: none;
+      }
+      .field input:focus { border-color: var(--accent); }
+      .code-row { display: flex; gap: 8px; }
+      .code-row input { flex: 1; min-width: 0; }
+      .btn {
+        border: none;
+        border-radius: 12px;
+        padding: 10px 18px;
+        font-weight: 800;
+        font-size: 0.95rem;
+        background: var(--panel-2);
+        color: var(--ink);
+        border: 1.5px solid var(--line);
+        transition: background 0.15s ease;
+      }
+      .btn:hover { background: var(--line); }
+      .btn-primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--accent-ink);
+        width: 100%;
+        padding: 13px 18px;
+        font-size: 1.02rem;
+        border-radius: 14px;
+      }
+      .btn-primary:hover { background: var(--accent-dark); }
+      .gate-error {
+        display: none;
+        margin: 0 0 14px;
+        padding: 10px 13px;
+        border-radius: 10px;
+        background: rgba(192, 69, 47, 0.12);
+        color: var(--err);
+        font-size: 0.9rem;
+        font-weight: 700;
+        line-height: 1.45;
+      }
+      .gate-note {
+        margin: 18px 0 0;
+        font-size: 0.84rem;
+        color: var(--ink-soft);
+        line-height: 1.55;
+        border-top: 1px dashed var(--line);
+        padding-top: 14px;
+      }
+
+      /* ---------- Room ---------- */
+      #room { display: none; flex: 1; flex-direction: column; min-height: 0; }
+      #room.active { display: flex; }
+      header.room-head {
+        padding: 14px 16px 10px;
+        border-bottom: 1px solid var(--line);
+        background: var(--panel);
+      }
+      .head-top {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .head-top h1 {
+        margin: 0;
+        font-size: 1.3rem;
+        font-weight: 900;
+        display: flex;
+        align-items: center;
+        gap: 9px;
+      }
+      .live-dot {
+        width: 10px; height: 10px;
+        border-radius: 50%;
+        background: var(--warn);
+        flex: none;
+      }
+      .live-dot.on { background: var(--ok); }
+      .live-dot.off { background: var(--err); }
+      .head-note {
+        margin: 3px 0 0;
+        font-size: 0.85rem;
+        color: var(--ink-soft);
+      }
+      .btn-small {
+        padding: 7px 12px;
+        font-size: 0.83rem;
+        border-radius: 10px;
+        flex: none;
+      }
+      .head-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin-top: 10px;
+      }
+      .code-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        background: var(--panel-2);
+        border: 1.5px dashed var(--line);
+        border-radius: 999px;
+        padding: 5px 6px 5px 13px;
+        font-size: 0.88rem;
+      }
+      .code-chip code {
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+      }
+      .code-chip button {
+        border: none;
+        background: var(--accent);
+        color: var(--accent-ink);
+        border-radius: 999px;
+        padding: 4px 12px;
+        font-size: 0.8rem;
+        font-weight: 800;
+        min-height: 2rem;
+      }
+      .status-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 0.83rem;
+        font-weight: 700;
+        color: var(--ink-soft);
+      }
+      .status-pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
+      .status-pill.on .dot { background: var(--ok); }
+      .status-pill.off .dot { background: var(--err); }
+      .status-pill button {
+        border: none;
+        background: none;
+        color: var(--accent);
+        font-weight: 800;
+        font-size: 0.83rem;
+        padding: 4px 6px;
+        text-decoration: underline;
+      }
+
+      #messages {
+        flex: 1;
+        overflow-y: auto;
+        padding: 18px 16px 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        min-height: 0;
+      }
+      .empty-state {
+        margin: auto;
+        text-align: center;
+        color: var(--ink-soft);
+        max-width: 320px;
+        padding: 30px 10px;
+        line-height: 1.55;
+        font-size: 0.97rem;
+      }
+      .empty-state .big { font-size: 1.9rem; display: block; margin-bottom: 8px; }
+      .day-sep {
+        align-self: center;
+        margin: 14px 0 10px;
+        background: var(--panel-2);
+        border: 1px solid var(--line);
+        color: var(--ink-soft);
+        font-size: 0.78rem;
+        font-weight: 800;
+        padding: 4px 13px;
+        border-radius: 999px;
+      }
+      .msg {
+        max-width: 82%;
+        display: flex;
+        flex-direction: column;
+        margin-top: 10px;
+      }
+      .msg:first-child { margin-top: 0; }
+      .msg .meta {
+        font-size: 0.8rem;
+        margin: 0 4px 4px;
+        display: flex;
+        gap: 7px;
+        align-items: baseline;
+        flex-wrap: wrap;
+      }
+      .msg .author { font-weight: 900; }
+      .msg .time { color: var(--ink-faint); font-size: 0.76rem; font-weight: 600; }
+      .msg .bubble {
+        padding: 10px 14px;
+        border-radius: var(--radius);
+        line-height: 1.5;
+        font-size: 0.99rem;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        box-shadow: var(--shadow);
+      }
+      .msg.other { align-self: flex-start; }
+      .msg.other .bubble {
+        background: var(--other-bg);
+        border: 1px solid var(--line);
+        border-bottom-left-radius: 6px;
+      }
+      .msg.mine { align-self: flex-end; }
+      .msg.mine .meta { flex-direction: row-reverse; }
+      .msg.mine .bubble {
+        background: var(--own-bg);
+        border: 1px solid var(--own-line);
+        border-bottom-right-radius: 6px;
+      }
+      @media (prefers-color-scheme: dark) {
+        .msg.mine .bubble { color: #fdf3dd; }
+      }
+
+      .composer {
+        border-top: 1px solid var(--line);
+        background: var(--panel);
+        padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
+      }
+      .send-error {
+        display: none;
+        margin: 0 0 9px;
+        color: var(--err);
+        font-size: 0.88rem;
+        font-weight: 700;
+      }
+      .composer-row { display: flex; gap: 9px; align-items: flex-end; }
+      .composer textarea {
+        flex: 1;
+        min-width: 0;
+        resize: none;
+        border: 1.5px solid var(--line);
+        border-radius: 14px;
+        background: var(--bg-soft);
+        padding: 11px 14px;
+        font-size: 1rem;
+        line-height: 1.45;
+        max-height: 130px;
+        outline: none;
+      }
+      .composer textarea:focus { border-color: var(--accent); }
+      .btn-send {
+        background: var(--accent);
+        color: var(--accent-ink);
+        border: none;
+        border-radius: 14px;
+        padding: 11px 20px;
+        font-weight: 900;
+        font-size: 0.98rem;
+        flex: none;
+      }
+      .btn-send:hover { background: var(--accent-dark); }
+      .btn-send:disabled { opacity: 0.55; cursor: default; }
+      .composer .hint {
+        margin: 9px 2px 0;
+        font-size: 0.8rem;
+        color: var(--ink-faint);
+        line-height: 1.5;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+
+      <!-- ======== Gerbang masuk ======== -->
+      <section id="gate">
+        <form class="gate-card" id="gate-form" autocomplete="off">
+          <h1>Chat Ruangan</h1>
+          <p class="lede">Satu ruangan ngobrol bareng buat kita-kita aja. Siapa pun yang memasukkan <strong>kode ruangan yang sama</strong> akan masuk ke ruangan yang sama — dari HP atau browser mana pun.</p>
+
+          <p class="gate-error" id="gate-error" role="alert"></p>
+
+          <div class="field">
+            <label for="input-name">Nama kamu di ruangan</label>
+            <input id="input-name" type="text" maxlength="30" placeholder="mis. Supri" />
+            <p class="hint">Nama ini tampil di atas setiap pesanmu.</p>
+          </div>
+
+          <div class="field">
+            <label for="input-code">Kode ruangan</label>
+            <div class="code-row">
+              <input id="input-code" type="text" maxlength="60" placeholder="kode rahasia ruangan" autocapitalize="none" spellcheck="false" />
+              <button type="button" class="btn" id="btn-new-code">Buat kode baru</button>
+            </div>
+            <p class="hint">Kode = kunci ruangan. Pakai kode yang sama persis dengan teman ruanganmu, atau buat baru lalu bagikan kodenya ke mereka.</p>
+          </div>
+
+          <button type="submit" class="btn btn-primary">Masuk ruangan</button>
+
+          <p class="gate-note">Pesan dikirim lewat server pesan publik dan <strong>tidak terenkripsi</strong> — jadi jangan kirim password atau data sensitif di sini. Riwayat yang tampil adalah 50 pesan terakhir. Nama dan kode tersimpan di browser ini saja, jadi kamu tidak perlu mengetik ulang.</p>
+        </form>
+      </section>
+
+      <!-- ======== Ruangan ======== -->
+      <section id="room" aria-live="off">
+        <header class="room-head">
+          <div class="head-top">
+            <div>
+              <h1><span class="live-dot" id="live-dot"></span>Chat Ruangan</h1>
+              <p class="head-note">Ruangan privat — cuma yang punya kode yang bisa masuk.</p>
+            </div>
+            <button class="btn btn-small" id="btn-leave" type="button">Ganti nama / keluar</button>
+          </div>
+          <div class="head-meta">
+            <span class="code-chip">Kode: <code id="room-code-label">—</code><button type="button" id="btn-copy-code">Salin</button></span>
+            <span class="status-pill" id="status-pill"><span class="dot"></span><span id="status-text">Menghubungkan…</span><button type="button" id="btn-reconnect" style="display:none">Sambung ulang</button></span>
+          </div>
+        </header>
+
+        <div id="messages" aria-live="polite"></div>
+
+        <div class="composer">
+          <p class="send-error" id="send-error" role="alert"></p>
+          <div class="composer-row">
+            <textarea id="input-msg" rows="1" placeholder="Tulis pesan…" maxlength="2000"></textarea>
+            <button class="btn-send" id="btn-send" type="button">Kirim</button>
+          </div>
+          <p class="hint">Bagikan link halaman ini + kode ruangan cuma ke orang yang memang diajak masuk. Enter untuk kirim, Shift+Enter untuk baris baru.</p>
+        </div>
+      </section>
+
+    </div>
+
+    <script>
+      (function () {
+        "use strict";
+
+        var BROKER_URL = "wss://broker.emqx.io:8084/mqtt";
+        var MAX_SNAPSHOT = 50;
+        var LS_NAME = "ruangchat.name";
+        var LS_CODE = "ruangchat.code";
+
+        function lsGet(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
+        function lsSet(k, v) { try { window.localStorage.setItem(k, v); } catch (e) {} }
+        function lsRemove(k) { try { window.localStorage.removeItem(k); } catch (e) {} }
+        function lsMsgsKey(code) { return "ruangchat.msgs." + code; }
+
+        function randomId() {
+          return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+        }
+        function makeCode() {
+          var chars = "abcdefghjkmnpqrstuvwxyz23456789";
+          var out = "";
+          for (var i = 0; i < 16; i++) {
+            out += chars.charAt(Math.floor(Math.random() * chars.length));
+            if (i === 3 || i === 7 || i === 11) out += "-";
+          }
+          return out;
+        }
+        function cleanCode(raw) {
+          return String(raw || "").trim().replace(/[\s#+/]+/g, "-").slice(0, 60);
+        }
+
+        /* ---------- State ---------- */
+        var state = {
+          name: "",
+          code: "",
+          client: null,
+          connected: false,
+          msgs: {},        // id -> {id,name,text,ts}
+          order: [],       // ids sorted by ts
+          lastDayKey: null
+        };
+
+        /* ---------- DOM ---------- */
+        var gateEl = document.getElementById("gate");
+        var roomEl = document.getElementById("room");
+        var gateForm = document.getElementById("gate-form");
+        var gateError = document.getElementById("gate-error");
+        var inputName = document.getElementById("input-name");
+        var inputCode = document.getElementById("input-code");
+        var messagesEl = document.getElementById("messages");
+        var inputMsg = document.getElementById("input-msg");
+        var btnSend = document.getElementById("btn-send");
+        var sendError = document.getElementById("send-error");
+        var statusPill = document.getElementById("status-pill");
+        var statusText = document.getElementById("status-text");
+        var liveDot = document.getElementById("live-dot");
+        var btnReconnect = document.getElementById("btn-reconnect");
+
+        var AUTHOR_COLORS = ["#b5561f", "#4c7a3f", "#33658a", "#8a4b7a", "#a03d3d", "#5b6abf", "#7a6210", "#2e7d74"];
+        function authorColor(name) {
+          var h = 0;
+          for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
+          return AUTHOR_COLORS[h % AUTHOR_COLORS.length];
+        }
+
+        /* ---------- Time (WIB) ---------- */
+        var fmtTime = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", hour12: false });
+        var fmtDay = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "long", year: "numeric" });
+        var fmtDayKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit" });
+
+        function dayLabel(ts) {
+          var key = fmtDayKey.format(new Date(ts));
+          var today = fmtDayKey.format(new Date());
+          var yest = fmtDayKey.format(new Date(Date.now() - 86400000));
+          if (key === today) return "Hari ini";
+          if (key === yest) return "Kemarin";
+          return fmtDay.format(new Date(ts));
+        }
+
+        /* ---------- Message store ---------- */
+        function sortedList() {
+          return state.order.map(function (id) { return state.msgs[id]; }).filter(Boolean);
+        }
+        function saveLocal() {
+          var list = sortedList().slice(-MAX_SNAPSHOT);
+          try { window.localStorage.setItem(lsMsgsKey(state.code), JSON.stringify(list)); } catch (e) {}
+        }
+        function loadLocal() {
+          try {
+            var raw = window.localStorage.getItem(lsMsgsKey(state.code));
+            if (!raw) return;
+            var arr = JSON.parse(raw);
+            if (Array.isArray(arr)) mergeMany(arr, false);
+          } catch (e) {}
+        }
+        function mergeMany(arr, persist) {
+          var changed = false;
+          for (var i = 0; i < arr.length; i++) {
+            if (mergeOne(arr[i], true)) changed = true;
+          }
+          if (changed) {
+            state.order.sort(function (a, b) { return state.msgs[a].ts - state.msgs[b].ts; });
+            renderAll();
+            if (persist !== false) saveLocal();
+          }
+          return changed;
+        }
+        function mergeOne(m, silent) {
+          if (!m || typeof m !== "object") return false;
+          if (typeof m.id !== "string" || typeof m.text !== "string") return false;
+          if (state.msgs[m.id]) return false;
+          state.msgs[m.id] = {
+            id: m.id,
+            name: typeof m.name === "string" && m.name ? m.name.slice(0, 30) : "Tanpa nama",
+            text: m.text.slice(0, 2000),
+            ts: typeof m.ts === "number" ? m.ts : Date.now()
+          };
+          state.order.push(m.id);
+          if (!silent) {
+            state.order.sort(function (a, b) { return state.msgs[a].ts - state.msgs[b].ts; });
+            renderAll();
+            saveLocal();
+          }
+          return true;
+        }
+
+        /* ---------- Rendering ---------- */
+        function nearBottom() {
+          return messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight < 140;
+        }
+        function scrollToBottom() {
+          messagesEl.scrollTop = messagesEl.scrollHeight;
+        }
+        function renderAll() {
+          var stick = nearBottom() || messagesEl.children.length === 0;
+          messagesEl.innerHTML = "";
+          var list = sortedList();
+          if (list.length === 0) {
+            var empty = document.createElement("div");
+            empty.className = "empty-state";
+            var p = document.createElement("div");
+            p.textContent = "Ruangan masih kosong. Kirim pesan pertama buat mulai ngobrol — pesan dari teman ruanganmu akan muncul di sini.";
+            empty.appendChild(p);
+            messagesEl.appendChild(empty);
+            return;
+          }
+          var lastKey = null;
+          list.forEach(function (m) {
+            var key = fmtDayKey.format(new Date(m.ts));
+            if (key !== lastKey) {
+              lastKey = key;
+              var sep = document.createElement("div");
+              sep.className = "day-sep";
+              sep.textContent = dayLabel(m.ts);
+              messagesEl.appendChild(sep);
+            }
+            var mine = m.name === state.name;
+            var row = document.createElement("div");
+            row.className = "msg " + (mine ? "mine" : "other");
+
+            var meta = document.createElement("div");
+            meta.className = "meta";
+            var author = document.createElement("span");
+            author.className = "author";
+            author.textContent = mine ? m.name + " (kamu)" : m.name;
+            author.style.color = authorColor(m.name);
+            var time = document.createElement("span");
+            time.className = "time";
+            time.textContent = fmtTime.format(new Date(m.ts)).replace(".", ":") + " WIB";
+            meta.appendChild(author);
+            meta.appendChild(time);
+
+            var bubble = document.createElement("div");
+            bubble.className = "bubble";
+            bubble.textContent = m.text;
+
+            row.appendChild(meta);
+            row.appendChild(bubble);
+            messagesEl.appendChild(row);
+          });
+          if (stick) scrollToBottom();
+        }
+
+        /* ---------- Status ---------- */
+        function setStatus(mode, text) {
+          statusText.textContent = text;
+          statusPill.className = "status-pill" + (mode === "on" ? " on" : mode === "off" ? " off" : "");
+          liveDot.className = "live-dot" + (mode === "on" ? " on" : mode === "off" ? " off" : "");
+          btnReconnect.style.display = mode === "off" ? "" : "none";
+        }
+
+        /* ---------- MQTT library (with CDN fallback) ---------- */
+        var mqttLoadTried = false;
+        function ensureMqtt(cb) {
+          if (typeof window.mqtt !== "undefined") { cb(true); return; }
+          if (mqttLoadTried) { cb(false); return; }
+          mqttLoadTried = true;
+          var s = document.createElement("script");
+          s.src = "https://cdn.jsdelivr.net/npm/mqtt@5/dist/mqtt.min.js";
+          s.onload = function () { cb(typeof window.mqtt !== "undefined"); };
+          s.onerror = function () { cb(false); };
+          document.head.appendChild(s);
+        }
+
+        /* ---------- MQTT ---------- */
+        function topicMsg() { return "ruangchat/" + state.code + "/msg"; }
+        function topicLog() { return "ruangchat/" + state.code + "/log"; }
+
+        function connect() {
+          if (typeof window.mqtt === "undefined") {
+            ensureMqtt(function (ok) {
+              if (ok) { connect(); }
+              else {
+                setStatus("off", "Pustaka chat gagal dimuat");
+                showSendError("Koneksi chat gagal dimuat. Cek internet kamu lalu muat ulang halaman ini.");
+              }
+            });
+            return;
+          }
+          setStatus("", "Menghubungkan…");
+          var client = window.mqtt.connect(BROKER_URL, {
+            clientId: "ruangchat-" + randomId(),
+            clean: true,
+            reconnectPeriod: 3000,
+            connectTimeout: 15000,
+            keepalive: 60
+          });
+          state.client = client;
+
+          client.on("connect", function () {
+            state.connected = true;
+            setStatus("on", "Terhubung — kamu masuk sebagai " + state.name);
+            client.subscribe([topicMsg(), topicLog()], function (err) {
+              if (err) setStatus("off", "Gagal masuk ruangan");
+            });
+          });
+          client.on("reconnect", function () {
+            setStatus("", "Terputus — menyambung ulang…");
+          });
+          client.on("offline", function () {
+            state.connected = false;
+            setStatus("off", "Terputus dari server pesan");
+          });
+          client.on("error", function () {
+            setStatus("off", "Koneksi bermasalah");
+          });
+          client.on("message", function (topic, payload) {
+            var text;
+            try { text = payload.toString(); } catch (e) { return; }
+            if (!text) return;
+            var data;
+            try { data = JSON.parse(text); } catch (e) { return; }
+            if (topic === topicLog()) {
+              if (Array.isArray(data)) mergeMany(data);
+            } else if (topic === topicMsg()) {
+              if (data && !Array.isArray(data)) mergeOne(data, false);
+            }
+          });
+        }
+
+        function publishSnapshot() {
+          if (!state.client || !state.connected) return;
+          var list = sortedList().slice(-MAX_SNAPSHOT);
+          try {
+            state.client.publish(topicLog(), JSON.stringify(list), { retain: true, qos: 1 });
+          } catch (e) {}
+        }
+
+        function showSendError(msg) {
+          sendError.textContent = msg;
+          sendError.style.display = "block";
+        }
+        function hideSendError() {
+          sendError.style.display = "none";
+          sendError.textContent = "";
+        }
+
+        function sendMessage() {
+          var text = inputMsg.value.trim();
+          if (!text) return;
+          hideSendError();
+          if (!state.client || !state.connected) {
+            showSendError("Belum terhubung ke server pesan. Tunggu sampai statusnya “Terhubung”, lalu coba lagi.");
+            return;
+          }
+          var msg = { id: randomId(), name: state.name, text: text, ts: Date.now() };
+          btnSend.disabled = true;
+          state.client.publish(topicMsg(), JSON.stringify(msg), { qos: 1 }, function (err) {
+            btnSend.disabled = false;
+            if (err) {
+              showSendError("Gagal terkirim, coba lagi.");
+              return;
+            }
+            mergeOne(msg, false);
+            publishSnapshot();
+            inputMsg.value = "";
+            autoGrow();
+            inputMsg.focus();
+          });
+        }
+
+        /* ---------- Enter / leave ---------- */
+        function enterRoom(name, code) {
+          state.name = name;
+          state.code = code;
+          state.msgs = {};
+          state.order = [];
+          lsSet(LS_NAME, name);
+          lsSet(LS_CODE, code);
+          document.getElementById("room-code-label").textContent = code;
+          gateEl.style.display = "none";
+          roomEl.classList.add("active");
+          loadLocal();
+          renderAll();
+          connect();
+          inputMsg.focus();
+        }
+
+        function leaveRoom() {
+          if (state.client) {
+            try { state.client.end(true); } catch (e) {}
+            state.client = null;
+          }
+          state.connected = false;
+          lsRemove(LS_NAME);
+          lsRemove(LS_CODE);
+          inputName.value = "";
+          inputCode.value = "";
+          roomEl.classList.remove("active");
+          gateEl.style.display = "";
+          messagesEl.innerHTML = "";
+          inputName.focus();
+        }
+
+        /* ---------- Events ---------- */
+        gateForm.addEventListener("submit", function (ev) {
+          ev.preventDefault();
+          var name = inputName.value.trim();
+          var code = cleanCode(inputCode.value);
+          gateError.style.display = "none";
+          if (!name) {
+            gateError.textContent = "Isi dulu nama kamu di ruangan.";
+            gateError.style.display = "block";
+            inputName.focus();
+            return;
+          }
+          if (!code) {
+            gateError.textContent = "Isi dulu kode ruangannya — atau tekan “Buat kode baru”.";
+            gateError.style.display = "block";
+            inputCode.focus();
+            return;
+          }
+          var submitBtn = gateForm.querySelector(".btn-primary");
+          submitBtn.disabled = true;
+          submitBtn.textContent = "Menyiapkan…";
+          ensureMqtt(function (ok) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = "Masuk ruangan";
+            if (!ok) {
+              gateError.textContent = "Pustaka chat gagal dimuat dari internet. Cek koneksimu lalu muat ulang halaman ini.";
+              gateError.style.display = "block";
+              return;
+            }
+            enterRoom(name, code);
+          });
+        });
+
+        document.getElementById("btn-new-code").addEventListener("click", function () {
+          inputCode.value = makeCode();
+          inputCode.focus();
+        });
+
+        document.getElementById("btn-leave").addEventListener("click", leaveRoom);
+
+        document.getElementById("btn-copy-code").addEventListener("click", function () {
+          var btn = this;
+          var done = function () {
+            btn.textContent = "Tersalin ✓";
+            setTimeout(function () { btn.textContent = "Salin"; }, 1600);
+          };
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(state.code).then(done, done);
+          } else {
+            var ta = document.createElement("textarea");
+            ta.value = state.code;
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand("copy"); } catch (e) {}
+            document.body.removeChild(ta);
+            done();
+          }
+        });
+
+        btnReconnect.addEventListener("click", function () {
+          if (state.client) {
+            try { state.client.end(true); } catch (e) {}
+            state.client = null;
+          }
+          state.connected = false;
+          connect();
+        });
+
+        btnSend.addEventListener("click", sendMessage);
+        inputMsg.addEventListener("keydown", function (ev) {
+          if (ev.key === "Enter" && !ev.shiftKey) {
+            ev.preventDefault();
+            sendMessage();
+          }
+        });
+        function autoGrow() {
+          inputMsg.style.height = "auto";
+          inputMsg.style.height = Math.min(inputMsg.scrollHeight, 130) + "px";
+        }
+        inputMsg.addEventListener("input", autoGrow);
+
+        /* ---------- Prefill ---------- */
+        var savedName = lsGet(LS_NAME);
+        var savedCode = lsGet(LS_CODE);
+        if (savedName) inputName.value = savedName;
+        if (savedCode) inputCode.value = savedCode;
+      })();
+    </script>
+  </body>
+</html>
