@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><title>Tes Broker</title>
+<script src="https://unpkg.com/mqtt@5/dist/mqtt.min.js"></script></head>
+<body style="font-family:sans-serif;padding:24px">
+<h2 id="status">Menghubungkan…</h2>
+<pre id="log" style="white-space:pre-wrap"></pre>
+<script>
+const st = document.getElementById('status');
+const log = document.getElementById('log');
+function add(t){ log.textContent += t + "\n"; }
+try {
+  const client = mqtt.connect('wss://public:public@public.cloud.shiftr.io', { connectTimeout: 15000, reconnectPeriod: 0 });
+  client.on('connect', () => {
+    add('connected');
+    client.subscribe('ruangchat/1928/msg', (err) => {
+      if (err) { st.textContent = 'SUBSCRIBE GAGAL: ' + err.message; return; }
+      add('subscribed');
+      client.publish('ruangchat/1928/msg', JSON.stringify({probe: Date.now()}));
+    });
+  });
+  client.on('message', (t, p) => { st.textContent = 'ROUNDTRIP OK'; add('message: ' + p.toString().slice(0,60)); });
+  client.on('error', (e) => { st.textContent = 'ERROR: ' + e.message; });
+  client.on('close', () => { add('closed'); if (st.textContent === 'Menghubungkan…') st.textContent = 'TERTUTUP tanpa koneksi'; });
+  setTimeout(() => { if (st.textContent === 'Menghubungkan…') st.textContent = 'TIMEOUT 25 detik'; }, 25000);
+} catch (e) { st.textContent = 'EXCEPTION: ' + e.message; }
+</script></body></html>
