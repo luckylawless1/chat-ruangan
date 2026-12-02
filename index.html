@@ -384,6 +384,28 @@
       }
       .btn-send:hover { background: var(--accent-dark); }
       .btn-send:disabled { opacity: 0.55; cursor: default; }
+      .btn-file {
+        background: var(--panel-2);
+        border: 1.5px solid var(--line);
+        border-radius: 14px;
+        padding: 11px 13px;
+        font-size: 1.05rem;
+        flex: none;
+        line-height: 1;
+      }
+      .btn-file:disabled { opacity: 0.55; cursor: default; }
+      .upload-status {
+        display: none;
+        margin: 0 0 9px;
+        color: var(--ink-soft);
+        font-size: 0.88rem;
+        font-weight: 700;
+      }
+      .file-card { display: flex; flex-direction: column; gap: 7px; }
+      .file-thumb { max-width: 100%; border-radius: 10px; display: block; }
+      .file-name { font-weight: 800; overflow-wrap: anywhere; }
+      .file-open { color: var(--accent); font-weight: 800; text-decoration: underline; }
+      .file-note { font-size: 0.78rem; color: var(--ink-faint); }
       .composer .hint {
         margin: 9px 2px 0;
         font-size: 0.8rem;
@@ -444,11 +466,14 @@
 
         <div class="composer">
           <p class="send-error" id="send-error" role="alert"></p>
+          <p class="upload-status" id="upload-status" role="status"></p>
           <div class="composer-row">
+            <button class="btn-file" id="btn-file" type="button" title="Kirim foto / video">📎</button>
+            <input type="file" id="input-file" accept="image/*,video/*" style="display:none" />
             <textarea id="input-msg" rows="1" placeholder="Tulis pesan…" maxlength="2000"></textarea>
             <button class="btn-send" id="btn-send" type="button">Kirim</button>
           </div>
-          <p class="hint">Bagikan link halaman ini + kode ruangan cuma ke orang yang memang diajak masuk. Enter untuk kirim, Shift+Enter untuk baris baru.</p>
+          <p class="hint">Tombol 📎 buat kirim foto/video (maks 100 MB) — file tampil sebagai link di ruangan dan sifatnya <strong>sementara</strong>, jadi penerima harus segera download. Bagikan link halaman ini + kode ruangan cuma ke orang yang memang diajak masuk. Enter untuk kirim, Shift+Enter untuk baris baru.</p>
         </div>
       </section>
 
@@ -510,6 +535,9 @@
         var statusText = document.getElementById("status-text");
         var liveDot = document.getElementById("live-dot");
         var btnReconnect = document.getElementById("btn-reconnect");
+        var btnFile = document.getElementById("btn-file");
+        var inputFile = document.getElementById("input-file");
+        var uploadStatus = document.getElementById("upload-status");
 
         var AUTHOR_COLORS = ["#b5561f", "#4c7a3f", "#33658a", "#8a4b7a", "#a03d3d", "#5b6abf", "#7a6210", "#2e7d74"];
         function authorColor(name) {
@@ -627,7 +655,7 @@
 
             var bubble = document.createElement("div");
             bubble.className = "bubble";
-            bubble.textContent = m.text;
+            buildBubble(bubble, m.text);
 
             row.appendChild(meta);
             row.appendChild(bubble);
@@ -754,6 +782,92 @@
           });
         }
 
+        /* ---------- Files (foto / video via tmpfiles) ---------- */
+        function buildBubble(bubble, text) {
+          var fm = String(text).match(/^📎\s+([^\n]+)\n(https?:\/\/\S+)$/);
+          if (!fm) { bubble.textContent = text; return; }
+          var name = fm[1];
+          var url = fm[2];
+          var card = document.createElement("div");
+          card.className = "file-card";
+          var isTmp = url.indexOf("tmpfiles.org") !== -1;
+          var ext = (name.split(".").pop() || "").toLowerCase();
+          if (!isTmp && ["png", "jpg", "jpeg", "gif", "webp"].indexOf(ext) >= 0) {
+            var img = document.createElement("img");
+            img.className = "file-thumb";
+            img.src = url;
+            img.alt = name;
+            img.loading = "lazy";
+            card.appendChild(img);
+          } else if (!isTmp && ["mp4", "webm", "mov", "m4v"].indexOf(ext) >= 0) {
+            var vid = document.createElement("video");
+            vid.className = "file-thumb";
+            vid.src = url;
+            vid.controls = true;
+            vid.preload = "metadata";
+            card.appendChild(vid);
+          }
+          var nm = document.createElement("div");
+          nm.className = "file-name";
+          nm.textContent = "📎 " + name;
+          card.appendChild(nm);
+          var a = document.createElement("a");
+          a.className = "file-open";
+          a.href = url;
+          a.target = "_blank";
+          a.rel = "noopener";
+          a.textContent = "Buka / download file";
+          card.appendChild(a);
+          var note = document.createElement("div");
+          note.className = "file-note";
+          note.textContent = "Link sementara — segera download.";
+          card.appendChild(note);
+          bubble.appendChild(card);
+        }
+
+        function setUploadStatus(msg) {
+          uploadStatus.textContent = msg || "";
+          uploadStatus.style.display = msg ? "block" : "none";
+        }
+
+        function uploadFile(file) {
+          if (!file) return;
+          hideSendError();
+          if (file.size > 100 * 1024 * 1024) {
+            showSendError("File kegedean — maksimal 100 MB.");
+            return;
+          }
+          if (!state.client || !state.connected) {
+            showSendError("Belum terhubung ke server pesan. Tunggu sampai statusnya “Terhubung”, lalu coba lagi.");
+            return;
+          }
+          btnFile.disabled = true;
+          setUploadStatus("Mengupload " + file.name + " …");
+          var fd = new FormData();
+          fd.append("file", file);
+          fetch("https://tmpfiles.org/api/v1/upload", { method: "POST", body: fd })
+            .then(function (r) { return r.json(); })
+            .then(function (j) {
+              if (!j || !j.data || !j.data.url) throw new Error("respon upload tidak dikenal");
+              var msg = { id: randomId(), name: state.name, text: "📎 " + file.name + "\n" + j.data.url, ts: Date.now() };
+              state.client.publish(topicMsg(), JSON.stringify(msg), { qos: 1 }, function (err) {
+                btnFile.disabled = false;
+                setUploadStatus("");
+                if (err) {
+                  showSendError("File terupload tapi pesannya gagal terkirim. Link file: " + j.data.url);
+                  return;
+                }
+                mergeOne(msg, false);
+                publishSnapshot();
+              });
+            })
+            .catch(function () {
+              btnFile.disabled = false;
+              setUploadStatus("");
+              showSendError("Upload file gagal. Cek koneksi lalu coba lagi.");
+            });
+        }
+
         /* ---------- Enter / leave ---------- */
         function enterRoom(name, code) {
           state.name = name;
@@ -856,6 +970,11 @@
         });
 
         btnSend.addEventListener("click", sendMessage);
+        btnFile.addEventListener("click", function () { inputFile.click(); });
+        inputFile.addEventListener("change", function () {
+          if (inputFile.files && inputFile.files[0]) uploadFile(inputFile.files[0]);
+          inputFile.value = "";
+        });
         inputMsg.addEventListener("keydown", function (ev) {
           if (ev.key === "Enter" && !ev.shiftKey) {
             ev.preventDefault();
