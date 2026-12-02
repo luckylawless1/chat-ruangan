@@ -1,0 +1,22 @@
+name: foothype_episode_production
+title: Produce a FOOTHYPE tactical football episode
+description: Research, script and assemble a FOOTHYPE tactical football episode with verified facts, causal analysis and the settled visual and audio grammar.
+category: Media
+include_in_prompt: false
+skill_improvement:
+  managed: true
+  status: active
+  evidence_handles:
+  - message:1dadbeca
+  - message:024437cb
+  - ~/workspace/foothype-newcastle-arsenal/CLAIM-FIX.md
+  - https://www.youtube.com/watch?v=rQFErZrweXg
+  measurement:
+    proxy_metric_id: foothype_episode_first_delivery_acceptance_rate
+    success_criterion: The next FOOTHYPE episodes reach the user without a rebuild from scratch, with no person identified from a face alone, no Content ID claim on live footage, and original commentary used only in a designated goal clip with narration fully paused and chopped by visual breaks.
+    window_days: 30
+  needs_review: false
+  rationale: 'On 2026-11-23 the system misidentified a coach from frames (Simeone guess, wrong; Google settled Iraola and Pochettino) and Ep1 was blocked globally by Content ID over nine uninterrupted live-speed runs totalling about 101 seconds while freezes, telestrator, boards and data drew no claim. The managed foothype skill, read at ~/workspace/custom-skills/foothype_episode_production/SKILL.md, had no current-source identity rule, no FotMob source, no live-footage transformation limit, no freeze-first rule, no unlisted test, and left the goal-clip commentator exception uncodified. This single update adds those rules in place, restoring the user-settled goal-clip exception as one full goal clip with its original commentator, narration fully paused, chopped by the same visual breaks. Other surfaces were checked and left alone: makefun entries landed cleanly (NEON HEAT v13 and Token Radar v5 submitted with all server checks passing), frame_by_frame_qa and lemo_opuscar are not managed so this loop cannot update them, and the 120 terminal tool failures carry call ids only with no error text, so no mechanism can be attributed from them.'
+  review_after: 2026-12-23T12:34:21.522380+00:00
+  reviewed_at: 2026-11-23T12:34:21.522380+00:00
+  run_id: sirun_353d96578b0e4d86ab439eceefffb75a

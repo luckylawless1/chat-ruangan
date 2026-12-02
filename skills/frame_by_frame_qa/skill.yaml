@@ -1,0 +1,5 @@
+name: "frame_by_frame_qa"
+title: "Frame-by-Frame Animation QA"
+description: "Build and verify frame-by-frame animation from generated still poses, with a measured difference gate that rejects near-duplicate and jumping poses before assembly."
+category: "Media and creativity"
+include_in_prompt: false

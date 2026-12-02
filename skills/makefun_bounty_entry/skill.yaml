@@ -1,0 +1,22 @@
+name: makefun_bounty_entry
+title: Enter a make.fun bounty
+description: Enter a make.fun bounty as the user account, building the entry inside the required recording or transcript session and verifying the server checks before claiming success.
+category: Creation
+include_in_prompt: false
+skill_improvement:
+  managed: true
+  status: active
+  evidence_handles:
+  - message:f7a0da70
+  - message:535faafe
+  - message:c8e40001
+  - message:a67130e1
+  measurement:
+    proxy_metric_id: makefun_server_check_first_submission_rate
+    success_criterion: Entries pass run_completes and the thinking checks on the first server check.
+    window_days: 30
+  needs_review: false
+  rationale: Visit-house failed run_completes twice because the grader has no Pillow, Black Friday crashed deleting the mounted output folder, and three entries failed thinking checks for bundle gaps. Each was fixed only by exact grader or bundle reproduction, which the current skill does not require.
+  review_after: 2026-12-27T12:34:21.623150+00:00
+  reviewed_at: 2026-11-27T12:34:21.623150+00:00
+  run_id: sirun_52fb35ba3ff54de682677687e2dae640

@@ -1,0 +1,27 @@
+name: snapgen_anime_clips
+title: Generate anime video clips with SnapGen
+description: Generate anime-style video clips with SnapGen from a reference image, keeping the style, characters and camera locked across chained clips.
+category: Creation
+include_in_prompt: false
+skill_improvement:
+  managed: true
+  status: active
+  evidence_handles:
+  - ~/workspace/snapgen/dj-trio-prompt.md
+  - ~/workspace/snapgen/trio-hallway-walk-prompt.md
+  - ~/workspace/snapgen/throne-queen-prompt.md
+  - assistant-msg-2802a15c
+  - assistant-msg-c6b62172
+  - assistant-msg-f6926ef2
+  - assistant-msg-f54ca29b
+  - assistant-msg-c8baf63e
+  - assistant-msg-5ef61a79
+  measurement:
+    proxy_metric_id: snapgen_clip_first_generation_acceptance_rate
+    success_criterion: SnapGen clips generated with the skill reach the user without a style, outfit or camera rework and without a moderation rejection.
+    window_days: 30
+  needs_review: false
+  rationale: 'No skill or connector covers SnapGen: muse.skill_search returned only frame_by_frame_qa and stick_story_animation, and muse.connector_search for SnapGen returned no matches. The prompt-craft rules were learned the hard way across 2026-11-28 to 2026-11-29 and live only in MEMORY.md, ALIGNMENT_SYNTHESIS.md and prompt files: Advanced JSON mode went realistic while Basic text kept anime (~/workspace/snapgen/dj-trio-prompt.md), the role label for the middle character had to be scrubbed to 0x use (assistant-msg-2802a15c), take and grab verbs had to be removed for the middle character (assistant-msg-c6b62172), girls plus drink triggered moderation and was reworded to friends plus juice (assistant-msg-f6926ef2), a cup reappeared mid-clip in the V11B take, outfit drift compounded from a generated frame (assistant-msg-f54ca29b), negation is weak (assistant-msg-5ef61a79), camera retreat was confirmed for walking (assistant-msg-c8baf63e), and cloud Generate submissions silently drop after Turnstile so the form must be pre-filled for the user to press Generate. The hallway walk and tiny rainy window prompts are still pending with SnapGen quota expiring 2026-11-30 07:00 WIB, so the method will be reused immediately. Other surfaces were checked and left alone: makefun_bounty_entry and foothype_episode_production are still inside their measurement windows (review_after 2026-12-27 and 2026-12-23), the Gas flag stop is already codified in makefun_bounty_entry and is a safety stop, the watch-miss root cause is unknown so no skill mechanism can be stated, the 120 terminal tool failures carry call ids only with no error text, and social_publishing already covers exact-post approval so the single title-overwrite incident needs no amendment. Only 2 managed skills exist, so no consolidation is due.'
+  review_after: 2026-12-29T12:34:22.210521+00:00
+  reviewed_at: 2026-11-29T12:34:22.210521+00:00
+  run_id: sirun_e2ae349851f049f485f87600bcdca3cb
