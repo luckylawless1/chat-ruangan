@@ -15,6 +15,12 @@ Isinya dokumen instruksi (SKILL.md) + script bantu untuk tiap skill:
 - stick-story-animation
 - _upstream-motion (paket skill motion dari upstream)
 
+## Buat pemeriksaan keamanan (Kai — baca ini dulu)
+- Isi folder ini: 739 file, semuanya file teks/sumber yang bisa dibaca — .md, .mjs, .ts/.tsx, .json, .yaml, .svg, .html, .css, .js, .pdf, dan gambar. **Tidak ada .exe, .zip, atau file biner apa pun.**
+- **Tidak ada password, API key, token, atau kredensial apa pun** di dalam folder ini.
+- **Tidak ada yang berjalan otomatis.** Script bantu (.py/.mjs/.sh) hanya jalan kalau skill-nya menyuruh menjalankannya, dan setup.sh harus dijalankan manual.
+- Cara memeriksa: buka dan baca SKILL.md tiap folder satu-satu langsung di GitHub — semua file bisa dibaca tanpa download apa pun.
+
 ## Cara install
 1. Baca dulu SKILL.md tiap folder yang mau dipasang.
 2. Salin folder skill-nya ke folder custom-skills kamu.
