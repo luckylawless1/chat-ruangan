@@ -473,7 +473,7 @@
             <textarea id="input-msg" rows="1" placeholder="Tulis pesan…" maxlength="2000"></textarea>
             <button class="btn-send" id="btn-send" type="button">Kirim</button>
           </div>
-          <p class="hint">Tombol 📎 buat kirim foto/video (maks 100 MB) — file tampil sebagai link di ruangan dan sifatnya <strong>sementara</strong>, jadi penerima harus segera download. Bagikan link halaman ini + kode ruangan cuma ke orang yang memang diajak masuk. Enter untuk kirim, Shift+Enter untuk baris baru.</p>
+          <p class="hint">Tombol 📎 buat kirim foto/video (maks 200 MB) — file tampil sebagai link di ruangan dan sifatnya <strong>sementara</strong>, jadi penerima harus segera download. Bagikan link halaman ini + kode ruangan cuma ke orang yang memang diajak masuk. Enter untuk kirim, Shift+Enter untuk baris baru.</p>
         </div>
       </section>
 
@@ -833,8 +833,8 @@
         function uploadFile(file) {
           if (!file) return;
           hideSendError();
-          if (file.size > 100 * 1024 * 1024) {
-            showSendError("File kegedean — maksimal 100 MB.");
+          if (file.size > 200 * 1024 * 1024) {
+            showSendError("File kegedean — maksimal 200 MB.");
             return;
           }
           if (!state.client || !state.connected) {
@@ -843,28 +843,49 @@
           }
           btnFile.disabled = true;
           setUploadStatus("Mengupload " + file.name + " …");
-          var fd = new FormData();
-          fd.append("file", file);
-          fetch("https://tmpfiles.org/api/v1/upload", { method: "POST", body: fd })
-            .then(function (r) { return r.json(); })
-            .then(function (j) {
-              if (!j || !j.data || !j.data.url) throw new Error("respon upload tidak dikenal");
-              var msg = { id: randomId(), name: state.name, text: "📎 " + file.name + "\n" + j.data.url, ts: Date.now() };
-              state.client.publish(topicMsg(), JSON.stringify(msg), { qos: 1 }, function (err) {
-                btnFile.disabled = false;
-                setUploadStatus("");
-                if (err) {
-                  showSendError("File terupload tapi pesannya gagal terkirim. Link file: " + j.data.url);
-                  return;
-                }
-                mergeOne(msg, false);
-                publishSnapshot();
-              });
-            })
-            .catch(function () {
+          function done(url) {
+            var msg = { id: randomId(), name: state.name, text: "📎 " + file.name + "\n" + url, ts: Date.now() };
+            state.client.publish(topicMsg(), JSON.stringify(msg), { qos: 1 }, function (err) {
               btnFile.disabled = false;
               setUploadStatus("");
-              showSendError("Upload file gagal. Cek koneksi lalu coba lagi.");
+              if (err) {
+                showSendError("File terupload tapi pesannya gagal terkirim. Link file: " + url);
+                return;
+              }
+              mergeOne(msg, false);
+              publishSnapshot();
+            });
+          }
+          function fail() {
+            btnFile.disabled = false;
+            setUploadStatus("");
+            showSendError("Upload file gagal. Cek koneksi lalu coba lagi.");
+          }
+          function tryTmpfiles() {
+            var fd = new FormData();
+            fd.append("file", file);
+            fetch("https://tmpfiles.org/api/v1/upload", { method: "POST", body: fd })
+              .then(function (r) { return r.json(); })
+              .then(function (j) {
+                if (!j || !j.data || !j.data.url) throw new Error("respon upload tidak dikenal");
+                done(j.data.url);
+              })
+              .catch(fail);
+          }
+          var fdl = new FormData();
+          fdl.append("reqtype", "fileupload");
+          fdl.append("time", "24h");
+          fdl.append("fileToUpload", file);
+          fetch("https://litterbox.catbox.moe/resources/internals/api.php", { method: "POST", body: fdl })
+            .then(function (r) { return r.text(); })
+            .then(function (t) {
+              var url = (t || "").trim();
+              if (url.indexOf("https://") !== 0) throw new Error("litterbox gagal");
+              done(url);
+            })
+            .catch(function () {
+              if (file.size <= 100 * 1024 * 1024) tryTmpfiles();
+              else fail();
             });
         }
 
